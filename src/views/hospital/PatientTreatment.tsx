@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom';
 import { useReferral } from '../../context/ReferralContext';
 import { useAuth } from '../../context/AuthContext';
 import { getReferralIdInfo, type ReferralRequest, type MockFile } from '../../types';
+import { CbnMedicalFormTop } from '../../components/common/CbnMedicalFormTop';
 import {
   Activity,
   CheckCircle,
@@ -1485,7 +1486,7 @@ export const PatientTreatment: React.FC = () => {
                                 style={{ padding: '0.4rem 0.75rem', fontSize: '0.75rem' }}
                               >
                                 <FileCheck size={12} />
-                                <span>Discharge Form</span>
+                                <span>Medical Form</span>
                               </button>
                             </div>
                           </td>
@@ -2195,16 +2196,8 @@ export const PatientTreatment: React.FC = () => {
 
             <div className="case-file-body paper-document-body responsive-paper-body">
 
-              {/* Central Bank approvals remain the first record shown for both
-                  awaiting-review and discharged case files. */}
-              <AdminAuthorizationPanel referral={selectedDischargedRef} />
-
-              {/* Paper Form Title */}
-              <div className="paper-form-title-section">
-                <h2>CENTRAL BANK OF NIGERIA</h2>
-                <h3>MEDICAL SERVICES DIVISION REFERRAL DISCHARGE FORM</h3>
-                <p>Closed Case • Official Clinical Billing Certificate</p>
-              </div>
+              {/* Official CBN Header + Sections A & B */}
+              <CbnMedicalFormTop referral={selectedDischargedRef} />
 
               {selectedDischargedRef.treatmentReport && (
                 <>
@@ -3704,8 +3697,8 @@ export const PatientTreatment: React.FC = () => {
            PAPER DISCHARGE CERTIFICATE STYLE (CLINIC INVOICE LOOK & FEEL)
            ========================================================================== */
         .paper-document-modal {
-          max-width: 900px;
-          width: 95%;
+          max-width: 1020px;
+          width: 96%;
           border-radius: var(--radius-lg);
           border: 1px solid var(--border-color);
           box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);

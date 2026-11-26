@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useReferral } from '../../context/ReferralContext';
 import { Badge } from '../../components/common/Badge';
+import { CbnMedicalFormTop } from '../../components/common/CbnMedicalFormTop';
 import { type ReferralRequest, type MockFile, getReferralIdInfo } from '../../types';
 import {
   FileText,
@@ -1275,7 +1276,7 @@ export const MedicalHistory: React.FC = () => {
                           style={{ padding: '0.5rem', fontSize: '0.8rem' }}
                         >
                           <FileText size={14} />
-                          <span>View Official Discharge Form & Bill</span>
+                          <span>View Official Medical Form & Bill</span>
                         </button>
                       </div>
                     )}
@@ -1347,7 +1348,7 @@ export const MedicalHistory: React.FC = () => {
       {/* VIEW COMPLETED DISCHARGE CASE SUMMARY MODAL (Section C & D Paper Sheet Style) */}
       {showDetailedReport && createPortal(
         <div className="modal-overlay" style={{ zIndex: 1100 }} onClick={() => setShowDetailedReport(null)}>
-          <div className="modal-content paper-document-modal" onClick={e => e.stopPropagation()}>
+          <div className="modal-content paper-document-modal" style={{ maxWidth: '1020px', width: '96%', maxHeight: '94vh' }} onClick={e => e.stopPropagation()}>
             <div className="modal-header border-b-0 pb-0" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1.25rem 1.5rem 0 1.5rem', borderBottom: 'none' }}>
               <div className="paper-form-badge completed" style={{ backgroundColor: 'rgba(16, 185, 129, 0.1)', color: '#10b981', padding: '0.35rem 0.75rem', borderRadius: '9999px', fontSize: '0.725rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Discharged & Certified Case File</div>
               <button className="close-btn" onClick={() => {
@@ -1358,14 +1359,10 @@ export const MedicalHistory: React.FC = () => {
               </button>
             </div>
 
-            <div className="modal-body paper-document-body responsive-paper-body">
+            <div className="modal-body paper-document-body responsive-paper-body" style={{ maxHeight: 'calc(94vh - 130px)', overflowY: 'auto' }}>
               
-              {/* Paper Form Title */}
-              <div className="paper-form-title-section" style={{ textAlign: 'center', borderBottom: '2px double #475569', paddingBottom: '1.25rem', marginBottom: '2rem' }}>
-                <h2 style={{ fontSize: '1.35rem', fontWeight: 800, margin: 0, color: '#0f172a', letterSpacing: '0.05em' }}>CENTRAL BANK OF NIGERIA</h2>
-                <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: '0.35rem 0 0 0', color: '#334155', letterSpacing: '0.025em' }}>MEDICAL SERVICES DIVISION REFERRAL DISCHARGE FORM</h3>
-                <p style={{ fontSize: '0.725rem', fontWeight: 600, margin: '0.5rem 0 0 0', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Closed Case • Official Clinical Billing Certificate</p>
-              </div>
+              {/* Official CBN Header + Sections A & B */}
+              <CbnMedicalFormTop referral={showDetailedReport} />
 
               {showDetailedReport.treatmentReport && (
                 <>
@@ -2576,38 +2573,39 @@ export const MedicalHistory: React.FC = () => {
 
         .admin-notes-content-box {
           font-size: 0.85rem;
-          color: #0369a1;
-          line-height: 1.45;
-          background-color: #f0f9ff;
+          color: var(--text-primary);
+          line-height: 1.5;
+          background-color: rgba(14, 165, 233, 0.08);
           padding: 0.75rem 1rem;
           border-radius: 8px;
-          border: 1px solid #bae6fd;
+          border: 1px solid rgba(14, 165, 233, 0.25);
+          border-left: 3px solid #0284c7;
           margin: 0;
           font-style: italic;
         }
 
         /* Clinical Report Card styling */
         .discharge-summary-card {
-          border: 1px solid #10b981;
+          border: 1px solid rgba(16, 185, 129, 0.32);
           border-radius: 10px;
           padding: 1.25rem;
-          background-color: #ecfdf5;
+          background-color: rgba(16, 185, 129, 0.07);
           display: flex;
           flex-direction: column;
-          gap: 0.85rem;
+          gap: 0.9rem;
         }
 
         .discharge-card-header {
           display: flex;
           align-items: center;
           gap: 0.5rem;
-          border-bottom: 1px solid rgba(16, 185, 129, 0.15);
-          padding-bottom: 0.5rem;
-          color: #047857;
+          border-bottom: 1px solid rgba(16, 185, 129, 0.2);
+          padding-bottom: 0.6rem;
+          color: #10b981;
         }
 
         .discharge-title {
-          font-size: 0.9rem;
+          font-size: 0.92rem;
           font-weight: 800;
           margin: 0;
         }
@@ -2615,36 +2613,45 @@ export const MedicalHistory: React.FC = () => {
         .discharge-body-grid {
           display: flex;
           flex-direction: column;
-          gap: 0.6rem;
+          gap: 0.55rem;
         }
 
         .discharge-row {
           display: flex;
           justify-content: space-between;
-          font-size: 0.8rem;
-          align-items: center;
+          gap: 1rem;
+          font-size: 0.825rem;
+          align-items: flex-start;
+          padding-bottom: 0.45rem;
+          border-bottom: 1px dashed var(--border-color);
+        }
+
+        .discharge-row:last-child {
+          border-bottom: none;
+          padding-bottom: 0;
         }
 
         .discharge-label {
-          fontWeight: 600;
-          color: #065f46;
+          font-weight: 600;
+          color: var(--text-secondary);
         }
 
         .discharge-value {
           font-weight: 700;
           color: var(--text-primary);
+          text-align: right;
         }
 
         .discharge-value.text-wrap-value {
-          max-width: 320px;
+          max-width: 340px;
           text-align: right;
         }
 
         .discharge-report-file {
-          padding: 0.5rem 0.75rem;
-          border: 1px solid rgba(16, 185, 129, 0.25);
+          padding: 0.55rem 0.8rem;
+          border: 1px solid rgba(16, 185, 129, 0.28);
           border-radius: 8px;
-          background-color: #f0fdf4;
+          background-color: var(--bg-primary);
           display: flex;
           justify-content: space-between;
           align-items: center;
@@ -2654,30 +2661,32 @@ export const MedicalHistory: React.FC = () => {
           display: flex;
           align-items: center;
           gap: 0.5rem;
-          color: #047857;
+          color: #10b981;
         }
 
         .file-name {
           font-size: 0.8rem;
           font-weight: 600;
+          color: var(--text-primary);
         }
 
         .file-size {
           font-size: 0.725rem;
+          color: var(--text-muted);
         }
 
         .download-btn-discharge {
-          background-color: white;
-          border: 1px solid rgba(16, 185, 129, 0.25);
+          background-color: var(--bg-secondary);
+          border: 1px solid rgba(16, 185, 129, 0.3);
           cursor: pointer;
-          padding: 0.25rem 0.5rem;
+          padding: 0.3rem 0.55rem;
           border-radius: 4px;
-          color: #047857;
+          color: #10b981;
           transition: var(--transition);
         }
 
         .download-btn-discharge:hover {
-          background-color: #ecfdf5;
+          background-color: rgba(16, 185, 129, 0.14);
         }
 
         .history-modal-footer {

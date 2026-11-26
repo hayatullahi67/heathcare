@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useReferral } from '../../context/ReferralContext';
 import { Badge } from '../../components/common/Badge';
+import { CbnMedicalFormTop } from '../../components/common/CbnMedicalFormTop';
 import {
   FileText,
   CheckCircle,
@@ -1005,7 +1006,7 @@ export const ReferralReview: React.FC = () => {
                         className="w-full sm:w-auto mt-2 px-4 py-2 font-bold text-xs flex items-center justify-center gap-2 rounded-lg border border-border-color bg-bg-primary text-text-primary hover:bg-bg-secondary transition-all cursor-pointer shadow-sm animate-pulse"
                       >
                         <FileText size={14} />
-                        <span>View Official Discharge Form & Bill</span>
+                        <span>View Official Medical Form & Bill</span>
                       </button>
                     )}
                   </div>
@@ -1578,7 +1579,7 @@ export const ReferralReview: React.FC = () => {
       {/* VIEW COMPLETED DISCHARGE CASE SUMMARY MODAL (Section C & D Paper Style) */}
       {showDetailedReport && createPortal(
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] z-[1100] flex justify-center items-start overflow-y-auto p-4 sm:p-8 animate-fade-in" onClick={() => setShowDetailedReport(null)}>
-          <div className="bg-bg-secondary border border-border-color rounded-xl shadow-2xl w-full max-w-[750px] mx-auto flex flex-col relative animate-slide-up" onClick={e => e.stopPropagation()}>
+          <div className="bg-bg-secondary border border-border-color rounded-xl shadow-2xl w-full max-w-[1020px] mx-auto flex flex-col relative animate-slide-up" onClick={e => e.stopPropagation()}>
             <div className="flex justify-between items-center p-5 border-b border-border-color">
               <div className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400 px-3 py-1 rounded-full text-xs font-bold tracking-wider uppercase">Discharged & Certified Case File</div>
               <button className="bg-transparent border-none text-text-secondary cursor-pointer p-1.5 rounded-full hover:bg-bg-primary transition-all flex items-center justify-center" onClick={() => setShowDetailedReport(null)}>
@@ -1586,13 +1587,9 @@ export const ReferralReview: React.FC = () => {
               </button>
             </div>
 
-            <div className="overflow-y-auto max-h-[calc(100vh-180px)] p-6 sm:p-10 bg-white text-slate-800 rounded-b-xl responsive-paper-body">
-              {/* Paper Form Title */}
-              <div className="text-center border-b-2 border-double border-slate-600 pb-5 mb-6">
-                <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-wider m-0">CENTRAL BANK OF NIGERIA</h2>
-                <h3 className="text-sm font-bold text-slate-700 m-0 mt-1.5 tracking-wide">MEDICAL SERVICES DIVISION REFERRAL DISCHARGE FORM</h3>
-                <p className="text-[0.65rem] font-bold text-slate-500 uppercase tracking-widest mt-2 m-0">Closed Case • Official Clinical Billing Certificate</p>
-              </div>
+            <div className="overflow-y-auto max-h-[calc(100vh-110px)] p-6 sm:p-10 bg-white text-slate-800 rounded-b-xl responsive-paper-body">
+              {/* Official CBN Header + Sections A & B */}
+              <CbnMedicalFormTop referral={showDetailedReport} />
 
               {showDetailedReport.treatmentReport && (
                 <div className="flex flex-col gap-6 text-xs text-slate-700">

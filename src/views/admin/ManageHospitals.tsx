@@ -29,6 +29,7 @@ export const ManageHospitals: React.FC = () => {
 
   const [search, setSearch] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [selectedHospital, setSelectedHospital] = useState<Hospital | null>(null);
   const [hospitalToDelete, setHospitalToDelete] = useState<Hospital | null>(null);
   const [busyHospitalId, setBusyHospitalId] = useState<string | null>(null);
   const [actionFeedback, setActionFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -78,6 +79,9 @@ export const ManageHospitals: React.FC = () => {
         'REGISTER_USER',
         `${nextActive ? 'Activated' : 'Deactivated'} partner hospital: ${hospital.name} (${hospital.id}).`
       );
+      setSelectedHospital((prev) =>
+        prev && prev.id === hospital.id ? { ...prev, isActive: nextActive } : prev
+      );
       setActionFeedback({
         type: 'success',
         text: `${hospital.name} has been ${nextActive ? 'activated' : 'deactivated'}.`
@@ -101,6 +105,7 @@ export const ManageHospitals: React.FC = () => {
         'REGISTER_USER',
         `Deleted partner hospital: ${target.name} (${target.email || target.id}).`
       );
+      setSelectedHospital((prev) => (prev && prev.id === target.id ? null : prev));
       setActionFeedback({
         type: 'success',
         text: `${target.name} and its portal login have been deleted.`
@@ -330,13 +335,11 @@ export const ManageHospitals: React.FC = () => {
             <table className="mh-table">
               <thead>
                 <tr>
-                  <th>Hospital / Facility</th>
-                  <th>Location</th>
-                  <th>Contact Phone</th>
-                  <th>Portal Email</th>
-                  <th style={{ textAlign: 'center' }}>Referrals</th>
-                  <th>Status</th>
-                  <th style={{ textAlign: 'right' }}>Actions</th>
+                  <th style={{ width: '34%' }}>Hospital</th>
+                  <th style={{ width: '28%' }}>Contact</th>
+                  <th style={{ width: '10%', textAlign: 'center' }}>Referrals</th>
+                  <th style={{ width: '12%' }}>Status</th>
+                  <th style={{ width: '16%', textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -345,33 +348,40 @@ export const ManageHospitals: React.FC = () => {
                   const isActive = hospital.isActive !== false;
                   const isBusy = busyHospitalId === hospital.id;
                   return (
-                    <tr key={hospital.id} style={{ opacity: isActive ? 1 : 0.72 }}>
+                    <tr
+                      key={hospital.id}
+                      onClick={() => setSelectedHospital(hospital)}
+                      className="mh-clickable-row"
+                      style={{ opacity: isActive ? 1 : 0.72 }}
+                    >
                       <td>
                         <div className="mh-hosp-cell">
                           <div className="mh-hosp-avatar">{getHospitalInitials(hospital.name)}</div>
-                          <div>
-                            <div className="mh-hosp-name">{hospital.name}</div>
-                            <div className="mh-hosp-id">{hospital.id}</div>
+                          <div className="mh-hosp-info">
+                            <div className="mh-hosp-name" title={hospital.name}>
+                              {hospital.name}
+                            </div>
+                            <div
+                              className="mh-hosp-location"
+                              title={hospital.location || 'Location not specified'}
+                            >
+                              <MapPin size={12} className="mh-meta-icon" />
+                              <span>{hospital.location || 'Location not specified'}</span>
+                            </div>
                           </div>
                         </div>
                       </td>
                       <td>
-                        <span className="mh-meta-inline">
-                          <MapPin size={13} className="mh-meta-icon" />
-                          <span>{hospital.location || 'Not specified'}</span>
-                        </span>
-                      </td>
-                      <td>
-                        <span className="mh-meta-inline">
-                          <Phone size={13} className="mh-meta-icon" />
-                          <span>{hospital.contactNumber || 'Not specified'}</span>
-                        </span>
-                      </td>
-                      <td>
-                        <span className="mh-meta-inline">
-                          <Mail size={13} className="mh-meta-icon" />
-                          <span>{hospital.email || 'Not specified'}</span>
-                        </span>
+                        <div className="mh-contact-stack">
+                          <span className="mh-contact-email" title={hospital.email || 'Not specified'}>
+                            <Mail size={12} className="mh-meta-icon" />
+                            <span>{hospital.email || 'Not specified'}</span>
+                          </span>
+                          <span className="mh-contact-phone">
+                            <Phone size={12} className="mh-meta-icon" />
+                            <span>{hospital.contactNumber || 'Not specified'}</span>
+                          </span>
+                        </div>
                       </td>
                       <td style={{ textAlign: 'center' }}>
                         <span className="mh-ref-count">{refCount}</span>
@@ -389,7 +399,7 @@ export const ManageHospitals: React.FC = () => {
                           </span>
                         )}
                       </td>
-                      <td style={{ textAlign: 'right' }}>
+                      <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
                         <div className="mh-row-actions">
                           <button
                             type="button"
@@ -405,12 +415,11 @@ export const ManageHospitals: React.FC = () => {
                             type="button"
                             disabled={isBusy}
                             onClick={() => setHospitalToDelete(hospital)}
-                            className="mh-action-btn mh-action-delete"
-                            title="Delete hospital"
+                            className="mh-action-btn mh-action-delete mh-action-icon-only"
+                            title={`Delete ${hospital.name}`}
                             aria-label={`Delete ${hospital.name}`}
                           >
-                            <Trash2 size={13} />
-                            <span>Delete</span>
+                            <Trash2 size={14} />
                           </button>
                         </div>
                       </td>
@@ -596,6 +605,205 @@ export const ManageHospitals: React.FC = () => {
           </div>,
           document.body
         )}
+
+      {/* Hospital Full Details Modal */}
+      {selectedHospital &&
+        (() => {
+          const liveHospital =
+            hospitalsList.find((h) => h.id === selectedHospital.id) || selectedHospital;
+          const isActive = liveHospital.isActive !== false;
+          const isBusy = busyHospitalId === liveHospital.id;
+          const hospReferrals = referrals
+            .filter((r) => r.hospitalId === liveHospital.id)
+            .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+          const hospActiveRefs = hospReferrals.filter(
+            (r) =>
+              r.status === 'APPROVED_FORWARDED' ||
+              r.status === 'ACCEPTED' ||
+              r.status === 'BILL_SUBMITTED' ||
+              r.status === 'BILL_REJECTED'
+          ).length;
+          const hospCompletedRefs = hospReferrals.filter(
+            (r) => r.status === 'TREATMENT_COMPLETED'
+          ).length;
+          const hospTotalBilled = hospReferrals.reduce(
+            (sum, r) => sum + (r.treatmentReport?.billingTotal || 0),
+            0
+          );
+          const linkedAccounts = users.filter((u) => u.hospitalId === liveHospital.id);
+
+          return createPortal(
+            <div className="mh-modal-backdrop" onClick={() => setSelectedHospital(null)}>
+              <div
+                className="mh-modal-card mh-detail-modal"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="mh-modal-header">
+                  <div className="mh-modal-title-group">
+                    <div className="mh-hosp-avatar" style={{ width: '44px', height: '44px', fontSize: '0.95rem' }}>
+                      {getHospitalInitials(liveHospital.name)}
+                    </div>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+                        <h3 className="mh-modal-title">{liveHospital.name}</h3>
+                        {isActive ? (
+                          <span className="mh-status-badge">
+                            <CheckCircle2 size={12} />
+                            <span>Active</span>
+                          </span>
+                        ) : (
+                          <span className="mh-status-badge mh-status-inactive">
+                            <PowerOff size={12} />
+                            <span>Deactivated</span>
+                          </span>
+                        )}
+                      </div>
+                      <p className="mh-modal-subtitle" style={{ fontFamily: 'monospace' }}>
+                        Facility ID: {liveHospital.id}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedHospital(null)}
+                    className="mh-modal-close"
+                    aria-label="Close hospital details"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+
+                <div className="mh-detail-body">
+                  {/* Facility Info Grid */}
+                  <div className="mh-detail-grid">
+                    <div className="mh-detail-item mh-detail-full">
+                      <span className="mh-detail-label">Full Location / Address</span>
+                      <span className="mh-detail-value">
+                        <MapPin size={14} className="mh-meta-icon" />
+                        <span>{liveHospital.location || 'Not specified'}</span>
+                      </span>
+                    </div>
+
+                    <div className="mh-detail-item">
+                      <span className="mh-detail-label">Portal Login Email</span>
+                      <span className="mh-detail-value">
+                        <Mail size={14} className="mh-meta-icon" />
+                        <span>{liveHospital.email || 'Not specified'}</span>
+                      </span>
+                    </div>
+
+                    <div className="mh-detail-item">
+                      <span className="mh-detail-label">Contact Phone</span>
+                      <span className="mh-detail-value">
+                        <Phone size={14} className="mh-meta-icon" />
+                        <span>{liveHospital.contactNumber || 'Not specified'}</span>
+                      </span>
+                    </div>
+
+                    <div className="mh-detail-item mh-detail-full">
+                      <span className="mh-detail-label">Linked Portal Account(s)</span>
+                      <span className="mh-detail-value">
+                        <ShieldCheck size={14} className="mh-meta-icon" />
+                        <span>
+                          {linkedAccounts.length > 0
+                            ? linkedAccounts.map((acc) => `${acc.name} (${acc.email})`).join(', ')
+                            : 'No linked portal user found'}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Facility Performance Summary */}
+                  <div className="mh-detail-stats">
+                    <div className="mh-detail-stat-box">
+                      <span>Total Referrals</span>
+                      <strong>{hospReferrals.length}</strong>
+                    </div>
+                    <div className="mh-detail-stat-box">
+                      <span>Active Cases</span>
+                      <strong>{hospActiveRefs}</strong>
+                    </div>
+                    <div className="mh-detail-stat-box">
+                      <span>Completed</span>
+                      <strong>{hospCompletedRefs}</strong>
+                    </div>
+                    <div className="mh-detail-stat-box">
+                      <span>Total Billed</span>
+                      <strong>₦{hospTotalBilled.toLocaleString()}</strong>
+                    </div>
+                  </div>
+
+                  {/* Recent Referrals for this Hospital */}
+                  <div className="mh-detail-section">
+                    <div className="mh-detail-section-head">
+                      <span>Recent Assigned Referrals</span>
+                      <span className="mh-count-pill">{hospReferrals.length}</span>
+                    </div>
+                    {hospReferrals.length === 0 ? (
+                      <div className="mh-detail-empty">
+                        No referrals have been routed to this hospital yet.
+                      </div>
+                    ) : (
+                      <div className="mh-detail-ref-list">
+                        {hospReferrals.slice(0, 5).map((ref) => (
+                          <div key={ref.id} className="mh-detail-ref-row">
+                            <div>
+                              <div className="mh-detail-ref-patient">
+                                {ref.patientName || ref.staffName}
+                              </div>
+                              <div className="mh-detail-ref-meta">
+                                {ref.id} &bull;{' '}
+                                {new Date(ref.createdAt).toLocaleDateString([], {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  year: 'numeric'
+                                })}
+                              </div>
+                            </div>
+                            <span className="mh-count-pill">
+                              {ref.status.replace(/_/g, ' ')}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mh-detail-footer">
+                  <div className="mh-row-actions">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleToggleStatus(liveHospital)}
+                      className={`mh-action-btn ${isActive ? 'mh-action-deactivate' : 'mh-action-activate'}`}
+                    >
+                      {isActive ? <PowerOff size={13} /> : <Power size={13} />}
+                      <span>{isBusy ? 'Saving...' : isActive ? 'Deactivate' : 'Activate'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => setHospitalToDelete(liveHospital)}
+                      className="mh-action-btn mh-action-delete"
+                    >
+                      <Trash2 size={13} />
+                      <span>Delete</span>
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedHospital(null)}
+                    className="mh-btn-cancel"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body
+          );
+        })()}
 
       {/* Confirm Delete Hospital Modal */}
       {hospitalToDelete &&
@@ -946,24 +1154,26 @@ export const ManageHospitals: React.FC = () => {
         .mh-table {
           width: 100%;
           border-collapse: collapse;
-          min-width: 720px;
+          table-layout: fixed;
+          min-width: 680px;
         }
 
         .mh-table th {
           text-align: left;
-          padding: 0.8rem 1.25rem;
-          font-size: 0.7rem;
+          padding: 0.78rem 1.15rem;
+          font-size: 0.69rem;
           font-weight: 700;
           text-transform: uppercase;
-          letter-spacing: 0.05em;
+          letter-spacing: 0.06em;
           color: var(--text-muted);
           border-bottom: 1px solid var(--border-color);
-          background-color: rgba(148, 163, 184, 0.03);
+          background-color: rgba(148, 163, 184, 0.04);
+          white-space: nowrap;
         }
 
         .mh-table td {
-          padding: 0.95rem 1.25rem;
-          font-size: 0.83rem;
+          padding: 0.9rem 1.15rem;
+          font-size: 0.82rem;
           color: var(--text-secondary);
           border-bottom: 1px solid var(--border-color);
           vertical-align: middle;
@@ -974,13 +1184,190 @@ export const ManageHospitals: React.FC = () => {
         }
 
         .mh-table tbody tr:hover {
-          background-color: rgba(14, 165, 233, 0.035);
+          background-color: rgba(14, 165, 233, 0.045);
+        }
+
+        .mh-clickable-row {
+          cursor: pointer;
+          transition: background-color 0.15s ease;
+        }
+
+        .mh-detail-modal {
+          max-width: 620px;
+          max-height: 90vh;
+          display: flex;
+          flex-direction: column;
+        }
+
+        .mh-detail-body {
+          padding: 1.25rem 1.5rem;
+          overflow-y: auto;
+          display: flex;
+          flex-direction: column;
+          gap: 1.15rem;
+        }
+
+        .mh-detail-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 0.85rem;
+        }
+
+        @media (max-width: 560px) {
+          .mh-detail-grid {
+            grid-template-columns: 1fr;
+          }
+        }
+
+        .mh-detail-item {
+          background-color: var(--bg-primary);
+          border: 1px solid var(--border-color);
+          border-radius: 9px;
+          padding: 0.75rem 0.9rem;
+          display: flex;
+          flex-direction: column;
+          gap: 0.3rem;
+        }
+
+        .mh-detail-full {
+          grid-column: 1 / -1;
+        }
+
+        .mh-detail-label {
+          font-size: 0.68rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+          color: var(--text-muted);
+        }
+
+        .mh-detail-value {
+          display: flex;
+          align-items: flex-start;
+          gap: 0.45rem;
+          font-size: 0.84rem;
+          font-weight: 600;
+          color: var(--text-primary);
+          line-height: 1.4;
+          word-break: break-word;
+        }
+
+        .mh-detail-stats {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 0.65rem;
+        }
+
+        @media (max-width: 560px) {
+          .mh-detail-stats {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+
+        .mh-detail-stat-box {
+          background-color: var(--bg-primary);
+          border: 1px solid var(--border-color);
+          border-radius: 9px;
+          padding: 0.7rem 0.8rem;
+          display: flex;
+          flex-direction: column;
+          gap: 0.2rem;
+        }
+
+        .mh-detail-stat-box span {
+          font-size: 0.68rem;
+          font-weight: 600;
+          color: var(--text-muted);
+          text-transform: uppercase;
+        }
+
+        .mh-detail-stat-box strong {
+          font-size: 1.05rem;
+          font-weight: 800;
+          color: var(--text-primary);
+        }
+
+        .mh-detail-section {
+          border: 1px solid var(--border-color);
+          border-radius: 10px;
+          overflow: hidden;
+        }
+
+        .mh-detail-section-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 0.65rem 0.9rem;
+          background-color: rgba(148, 163, 184, 0.04);
+          border-bottom: 1px solid var(--border-color);
+          font-size: 0.76rem;
+          font-weight: 700;
+          color: var(--text-secondary);
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+        }
+
+        .mh-detail-empty {
+          padding: 1.25rem;
+          text-align: center;
+          font-size: 0.8rem;
+          color: var(--text-muted);
+        }
+
+        .mh-detail-ref-list {
+          display: flex;
+          flex-direction: column;
+        }
+
+        .mh-detail-ref-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.75rem;
+          padding: 0.7rem 0.9rem;
+          border-bottom: 1px solid var(--border-color);
+        }
+
+        .mh-detail-ref-row:last-child {
+          border-bottom: none;
+        }
+
+        .mh-detail-ref-patient {
+          font-size: 0.83rem;
+          font-weight: 700;
+          color: var(--text-primary);
+        }
+
+        .mh-detail-ref-meta {
+          font-size: 0.72rem;
+          color: var(--text-muted);
+          font-family: monospace;
+          margin-top: 0.1rem;
+        }
+
+        .mh-detail-footer {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.75rem;
+          padding: 0.95rem 1.5rem;
+          border-top: 1px solid var(--border-color);
+          background-color: rgba(148, 163, 184, 0.03);
         }
 
         .mh-hosp-cell {
           display: flex;
           align-items: center;
           gap: 0.75rem;
+          min-width: 0;
+        }
+
+        .mh-hosp-info {
+          min-width: 0;
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+          gap: 0.18rem;
         }
 
         .mh-hosp-avatar {
@@ -1001,25 +1388,67 @@ export const ManageHospitals: React.FC = () => {
           font-size: 0.86rem;
           font-weight: 700;
           color: var(--text-primary);
-          line-height: 1.3;
+          line-height: 1.25;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
 
-        .mh-hosp-id {
-          font-size: 0.7rem;
-          font-family: monospace;
-          color: var(--text-muted);
-          margin-top: 0.1rem;
-        }
-
-        .mh-meta-inline {
-          display: inline-flex;
+        .mh-hosp-location {
+          display: flex;
           align-items: center;
-          gap: 0.4rem;
+          gap: 0.3rem;
+          font-size: 0.74rem;
+          color: var(--text-muted);
+          min-width: 0;
+        }
+
+        .mh-hosp-location span {
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        .mh-contact-stack {
+          display: flex;
+          flex-direction: column;
+          gap: 0.22rem;
+          min-width: 0;
+        }
+
+        .mh-contact-email,
+        .mh-contact-phone {
+          display: flex;
+          align-items: center;
+          gap: 0.38rem;
+          min-width: 0;
+        }
+
+        .mh-contact-email {
+          color: var(--text-primary);
+          font-size: 0.8rem;
+          font-weight: 500;
+        }
+
+        .mh-contact-email span,
+        .mh-contact-phone span {
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        .mh-contact-phone {
+          color: var(--text-muted);
+          font-size: 0.74rem;
         }
 
         .mh-meta-icon {
           color: var(--text-muted);
           flex-shrink: 0;
+        }
+
+        .mh-action-icon-only {
+          padding: 0.38rem 0.5rem;
         }
 
         .mh-ref-count {

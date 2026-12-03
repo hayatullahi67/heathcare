@@ -28,7 +28,9 @@ import {
   Clock,
   PenTool,
   ShieldCheck,
-  ArrowLeft
+  ArrowLeft,
+  Plus,
+  Trash2
 } from 'lucide-react';
 
 const AdminAuthorizationPanel: React.FC<{ referral: ReferralRequest }> = ({ referral }) => {
@@ -297,6 +299,9 @@ export const PatientTreatment: React.FC = () => {
   const [billPhysiotherapy, setBillPhysiotherapy] = useState('');
   const [billNeonatal, setBillNeonatal] = useState('');
   const [billMiscellaneous, setBillMiscellaneous] = useState('');
+  const [customBillingItems, setCustomBillingItems] = useState<
+    { id: string; description: string; amount: string }[]
+  >([]);
 
   // Doctor Digital Signature Mode & State
   const [doctorSignMethod, setDoctorSignMethod] = useState<'DRAW' | 'UPLOAD'>('DRAW');
@@ -478,6 +483,13 @@ export const PatientTreatment: React.FC = () => {
       setBillPhysiotherapy(report.billingPhysiotherapy?.toString() || '');
       setBillNeonatal(report.billingNeonatal?.toString() || '');
       setBillMiscellaneous(report.billingMiscellaneous?.toString() || '');
+      setCustomBillingItems(
+        (report.customBillingItems || []).map((item, idx) => ({
+          id: `custom-${idx}-${Date.now()}`,
+          description: item.description || '',
+          amount: item.amount ? item.amount.toString() : ''
+        }))
+      );
     } else {
       // New reports intentionally open as blank fields. The referral details
       // are shown as hints so staff must actively confirm or replace them.
@@ -524,6 +536,7 @@ export const PatientTreatment: React.FC = () => {
       setBillPhysiotherapy('');
       setBillNeonatal('');
       setBillMiscellaneous('');
+      setCustomBillingItems([]);
     }
   };
 
@@ -566,6 +579,10 @@ export const PatientTreatment: React.FC = () => {
     const physioVal = parseFloat(billPhysiotherapy) || 0;
     const neonatalVal = parseFloat(billNeonatal) || 0;
     const miscVal = parseFloat(billMiscellaneous) || 0;
+    const customVal = customBillingItems.reduce(
+      (sum, item) => sum + (parseFloat(item.amount) || 0),
+      0
+    );
 
     return (
       registrationVal +
@@ -582,7 +599,8 @@ export const PatientTreatment: React.FC = () => {
       infusionVal +
       physioVal +
       neonatalVal +
-      miscVal
+      miscVal +
+      customVal
     );
   };
 
@@ -717,6 +735,12 @@ export const PatientTreatment: React.FC = () => {
       billingPhysiotherapy: parseFloat(billPhysiotherapy) || 0,
       billingNeonatal: parseFloat(billNeonatal) || 0,
       billingMiscellaneous: parseFloat(billMiscellaneous) || 0,
+      customBillingItems: customBillingItems
+        .filter(item => item.description.trim() || (parseFloat(item.amount) || 0) > 0)
+        .map(item => ({
+          description: item.description.trim() || 'Other Clinical Service',
+          amount: parseFloat(item.amount) || 0
+        })),
       billingTotal: total,
 
       // Beneficiary Confirmation (signed by patient during bill review in their dashboard)
@@ -1072,8 +1096,103 @@ export const PatientTreatment: React.FC = () => {
                         </td>
                       </tr>
                     ))}
+                    {customBillingItems.map((customItem, idx) => (
+                      <tr key={customItem.id} className="treatment-billing-row">
+                        <td className="treatment-billing-sno">{16 + idx}</td>
+                        <td className="treatment-billing-desc">
+                          <input
+                            type="text"
+                            className="treatment-input"
+                            style={{ padding: '0.45rem 0.65rem', fontSize: '0.82rem', width: '100%' }}
+                            placeholder="Enter other service / diagnostic / procedure..."
+                            value={customItem.description}
+                            onChange={e => {
+                              const nextVal = e.target.value;
+                              setCustomBillingItems(prev =>
+                                prev.map(row =>
+                                  row.id === customItem.id ? { ...row, description: nextVal } : row
+                                )
+                              );
+                            }}
+                          />
+                        </td>
+                        <td className="treatment-billing-multiplier">
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                            <span className="treatment-billing-fixed">Other Service</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCustomBillingItems(prev =>
+                                  prev.filter(row => row.id !== customItem.id)
+                                )
+                              }
+                              title="Remove item"
+                              style={{
+                                background: 'transparent',
+                                border: '1px solid var(--border-color)',
+                                borderRadius: '4px',
+                                color: '#ef4444',
+                                padding: '0.2rem 0.35rem',
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center'
+                              }}
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+                        </td>
+                        <td className="treatment-billing-amount">
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            pattern="[0-9]*"
+                            className="treatment-amount-input"
+                            placeholder="0"
+                            value={customItem.amount}
+                            onChange={e => {
+                              const val = e.target.value.replace(/[^0-9.]/g, '');
+                              const parts = val.split('.');
+                              const sanitized = parts.length > 2 ? `${parts[0]}.${parts.slice(1).join('')}` : val;
+                              setCustomBillingItems(prev =>
+                                prev.map(row =>
+                                  row.id === customItem.id ? { ...row, amount: sanitized } : row
+                                )
+                              );
+                            }}
+                          />
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
+              </div>
+
+              {/* Compact Action Button to Add Additional / Other Services */}
+              <div style={{ display: 'flex', justifyContent: 'flex-start', marginTop: '0.75rem', marginBottom: '0.5rem' }}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCustomBillingItems(prev => [
+                      ...prev,
+                      { id: `custom-${Date.now()}-${prev.length}`, description: '', amount: '' }
+                    ])
+                  }
+                  className="btn btn-secondary"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    padding: '0.38rem 0.75rem',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    borderRadius: '6px',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <Plus size={13} />
+                  <span>Add Other Service</span>
+                </button>
               </div>
 
               {/* Total Payable Row */}
@@ -1082,7 +1201,7 @@ export const PatientTreatment: React.FC = () => {
                   <span className="treatment-total-label">
                     TOTAL CERTIFIED BILL PAYABLE
                   </span>
-                  <span className="treatment-total-subtitle">Real-time summation of all 15 clinical items</span>
+                  <span className="treatment-total-subtitle">Real-time summation of fixed &amp; additional clinical items</span>
                 </div>
                 <span className="treatment-total-sum">
                   ₦{calculateTotalBill().toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -2536,6 +2655,15 @@ export const PatientTreatment: React.FC = () => {
                               <td className="amount">₦{selectedDischargedRef.treatmentReport.billingMiscellaneous.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                             </tr>
                           ) : null}
+
+                          {(selectedDischargedRef.treatmentReport.customBillingItems || []).map((item, idx) => (
+                            <tr key={`custom-${idx}`}>
+                              <td className="sno">{16 + idx}</td>
+                              <td>{item.description}</td>
+                              <td style={{ textAlign: 'center' }}>Other Service</td>
+                              <td className="amount">₦{(item.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                            </tr>
+                          ))}
 
                           {/* Total Row */}
                           <tr className="table-total-row">

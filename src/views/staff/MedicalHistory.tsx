@@ -525,6 +525,12 @@ export const MedicalHistory: React.FC = () => {
                       { sn: 13, label: 'Physiotherapy & Rehabilitation Sessions', multiplier: '-', amount: billReviewRef.treatmentReport.billingPhysiotherapy },
                       { sn: 14, label: 'Specialized Neonatal Care / Incubator', multiplier: '-', amount: billReviewRef.treatmentReport.billingNeonatal },
                       { sn: 15, label: 'Miscellaneous Charges / Other Disposables', multiplier: '-', amount: billReviewRef.treatmentReport.billingMiscellaneous },
+                      ...(billReviewRef.treatmentReport.customBillingItems || []).map((item, idx) => ({
+                        sn: 16 + idx,
+                        label: item.description,
+                        multiplier: 'Other Service',
+                        amount: item.amount
+                      }))
                     ]
                       .filter(item => Boolean(item.amount && item.amount > 0))
                       .map((item, idx) => (
@@ -1701,6 +1707,15 @@ export const MedicalHistory: React.FC = () => {
                               <td style={{ padding: '0.65rem 0.75rem', borderBottom: '1px solid #e2e8f0', fontSize: '0.825rem', color: '#0f172a', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>₦{showDetailedReport.treatmentReport.billingMiscellaneous.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                             </tr>
                           ) : null}
+
+                          {(showDetailedReport.treatmentReport.customBillingItems || []).map((item, idx) => (
+                            <tr key={`custom-${idx}`}>
+                              <td style={{ padding: '0.65rem 0.75rem', borderBottom: '1px solid #e2e8f0', fontSize: '0.8rem', color: '#334155', textAlign: 'center', fontWeight: 700 }}>{16 + idx}</td>
+                              <td style={{ padding: '0.65rem 0.75rem', borderBottom: '1px solid #e2e8f0', fontSize: '0.8rem', color: '#334155' }}>{item.description}</td>
+                              <td style={{ padding: '0.65rem 0.75rem', borderBottom: '1px solid #e2e8f0', fontSize: '0.8rem', color: '#334155', textAlign: 'center' }}>Other Service</td>
+                              <td style={{ padding: '0.65rem 0.75rem', borderBottom: '1px solid #e2e8f0', fontSize: '0.825rem', color: '#0f172a', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700 }}>₦{(item.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                            </tr>
+                          ))}
 
                           {/* Total Row */}
                           <tr style={{ borderTop: '2px solid #94a3b8' }}>

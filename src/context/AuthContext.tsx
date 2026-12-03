@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { User, Hospital } from '../types';
 import { collection, onSnapshot, doc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
+import { sendEmailNotification } from '../services/emailService';
 
 interface AuthContextType {
   currentUser: User | null;
@@ -148,6 +149,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       await setDoc(doc(db, 'users', newStaff.id), newStaff);
       await setDoc(doc(db, 'passwords', cleanEmail), { email: cleanEmail, password });
+
+      void sendEmailNotification({
+        toEmail: cleanEmail,
+        toName: name,
+        subject: 'Welcome to CBN Lafia Branch Medical Portal',
+        message: `Your ${role === 'STAFF' ? 'Active Staff' : 'Retired Staff'} account has been created on the CBN Lafia Branch Medical Portal.\n\nLogin Email: ${cleanEmail}\nTemporary Password: ${password}\n\nPlease sign in to submit and track your medical referrals.`
+      });
+
       return { success: true, message: 'Staff registered successfully.' };
     } catch (err) {
       console.error("Error registering staff in Firestore:", err);
@@ -188,6 +197,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await setDoc(doc(db, 'hospitals', hospitalId), newHospital);
       await setDoc(doc(db, 'users', newHospitalUser.id), newHospitalUser);
       await setDoc(doc(db, 'passwords', cleanEmail), { email: cleanEmail, password });
+
+      void sendEmailNotification({
+        toEmail: cleanEmail,
+        toName: name,
+        subject: 'Partner Hospital Portal Account Activated',
+        message: `${name} has been registered as an accredited partner hospital on the CBN Lafia Branch Medical Portal.\n\nLogin Email: ${cleanEmail}\nTemporary Password: ${password}\n\nYou can now sign in to receive referrals, manage patient care, and submit medical bills.`
+      });
 
       return {
         success: true,

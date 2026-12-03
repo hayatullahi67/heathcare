@@ -190,6 +190,20 @@ export const ManageUsers: React.FC = () => {
               />
               <button
                 onClick={() => {
+                  setActiveFormTab('HOSPITAL');
+                  setViewMode('CREATE');
+                  setError(null);
+                  setSuccessData(null);
+                }}
+                className="btn btn-secondary w-full sm:w-auto whitespace-nowrap justify-center"
+                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderRadius: '8px', padding: '0.55rem 1.1rem', fontWeight: 600, fontSize: '0.875rem', cursor: 'pointer' }}
+              >
+                <Building size={16} />
+                <span>Add Hospital</span>
+              </button>
+              <button
+                onClick={() => {
+                  setActiveFormTab('RETIRED_STAFF');
                   setViewMode('CREATE');
                   setError(null);
                   setSuccessData(null);

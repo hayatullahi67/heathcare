@@ -8,6 +8,7 @@ import { Login } from './views/Login';
 // Subviews
 import { Overview as AdminOverview } from './views/admin/Overview';
 import { ManageUsers as AdminManageUsers } from './views/admin/ManageUsers';
+import { ManageHospitals as AdminManageHospitals } from './views/admin/ManageHospitals';
 import { ReferralReview as AdminReferralReview } from './views/admin/ReferralReview';
 
 import { Overview as StaffOverview } from './views/staff/Overview';
@@ -85,6 +86,7 @@ function AppContent() {
       <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN']} />}>
         <Route path="/admin/overview" element={<AdminOverview />} />
         <Route path="/admin/manage-users" element={<AdminManageUsers />} />
+        <Route path="/admin/hospitals" element={<AdminManageHospitals />} />
         <Route path="/admin/referrals" element={<AdminReferralReview />} />
       </Route>
 

@@ -59,6 +59,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         return [
           { id: 'overview', label: 'Overview', path: '/admin/overview', icon: <LayoutDashboard size={18} /> },
           { id: 'manage-users', label: 'Manage Users', path: '/admin/manage-users', icon: <UserPlus size={18} /> },
+          { id: 'hospitals', label: 'Hospitals', path: '/admin/hospitals', icon: <Building2 size={18} /> },
           { id: 'referrals', label: 'Referral Queue', path: '/admin/referrals', icon: <ClipboardList size={18} /> }
         ];
       case 'RETIRED_STAFF':

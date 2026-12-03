@@ -1927,6 +1927,15 @@ export const ReferralReview: React.FC = () => {
                             </tr>
                           ) : null}
 
+                          {(showDetailedReport.treatmentReport.customBillingItems || []).map((item, idx) => (
+                            <tr key={`custom-${idx}`} className="border-b border-slate-200">
+                              <td className="py-2 px-3 text-center font-bold text-slate-500">{16 + idx}</td>
+                              <td className="py-2 px-3 text-slate-700 font-medium">{item.description}</td>
+                              <td className="py-2 px-3 text-center text-slate-500">Other Service</td>
+                              <td className="py-2 px-3 text-right font-mono font-bold text-slate-950">₦{(item.amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                            </tr>
+                          ))}
+
                           {/* Total Row */}
                           <tr className="border-t-2 border-slate-500 bg-slate-50">
                             <td colSpan={3} className="py-2 px-3 text-right font-extrabold text-slate-700 text-xs">CERTIFIED TOTAL:</td>

@@ -89,6 +89,10 @@ export interface TreatmentReport {
   billingPhysiotherapy?: number;
   billingNeonatal?: number;
   billingMiscellaneous?: number;
+  customBillingItems?: {
+    description: string;
+    amount: number;
+  }[];
   billingTotal?: number;
   
   // Form Section D Patient/Retiree Confirmation

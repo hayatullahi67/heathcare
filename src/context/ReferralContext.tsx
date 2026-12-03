@@ -3,6 +3,7 @@ import type { ReferralRequest, AppNotification, ReferralStatus, TreatmentReport,
 import { useAuth } from './AuthContext';
 import { collection, onSnapshot, doc, setDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../firebase';
+import { sendEmailNotification } from '../services/emailService';
 
 interface ReferralContextType {
   referrals: ReferralRequest[];
@@ -121,7 +122,7 @@ const cleanFirestoreData = (val: any): any => {
 const ReferralContext = createContext<ReferralContextType | undefined>(undefined);
 
 export const ReferralProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { currentUser } = useAuth();
+  const { currentUser, users, hospitalsList } = useAuth();
   const [referrals, setReferrals] = useState<ReferralRequest[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [activityLogs, setActivityLogs] = useState<SystemActivityLog[]>([]);
@@ -221,6 +222,41 @@ export const ReferralProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   };
 
+  const resolveEmailRecipients = (targetUserId: string): { email: string; name: string }[] => {
+    const found: { email: string; name: string }[] = [];
+
+    if (targetUserId === 'usr-admin') {
+      users
+        .filter(u => u.role === 'SUPER_ADMIN' && u.email)
+        .forEach(admin => found.push({ email: admin.email, name: admin.name || 'Super Admin' }));
+    } else {
+      const matchedUser = users.find(u => u.id === targetUserId);
+      if (matchedUser?.email) {
+        found.push({ email: matchedUser.email, name: matchedUser.name });
+      }
+
+      const matchedHospital = hospitalsList.find(h => h.id === targetUserId);
+      if (matchedHospital?.email) {
+        found.push({ email: matchedHospital.email, name: matchedHospital.name });
+      }
+
+      if (found.length === 0) {
+        users
+          .filter(u => u.hospitalId === targetUserId && u.email)
+          .forEach(hospUser => found.push({ email: hospUser.email, name: hospUser.name }));
+      }
+    }
+
+    // Deduplicate by lowercase email
+    const seen = new Set<string>();
+    return found.filter(recipient => {
+      const key = recipient.email.trim().toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  };
+
   const addNotification = async (userId: string, title: string, message: string, referralId?: string) => {
     const newNotif: AppNotification = {
       id: `notif-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
@@ -235,6 +271,22 @@ export const ReferralProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       await setDoc(doc(db, 'notifications', newNotif.id), newNotif);
     } catch (e) {
       console.error("Error writing notification to Firestore:", e);
+    }
+
+    // Fire-and-forget EmailJS notification (never blocks workflow)
+    const recipients = resolveEmailRecipients(userId);
+    if (recipients.length > 0) {
+      void Promise.allSettled(
+        recipients.map(recipient =>
+          sendEmailNotification({
+            toEmail: recipient.email,
+            toName: recipient.name,
+            subject: title,
+            message,
+            referralId
+          })
+        )
+      );
     }
   };
 

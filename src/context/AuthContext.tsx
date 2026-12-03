@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { User, Hospital } from '../types';
-import { collection, onSnapshot, doc, setDoc } from 'firebase/firestore';
+import { collection, onSnapshot, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { sendEmailNotification } from '../services/emailService';
 
@@ -11,6 +11,8 @@ interface AuthContextType {
   logout: () => void;
   registerStaff: (name: string, email: string, pensionId: string, password: string, role?: 'RETIRED_STAFF' | 'STAFF') => Promise<{ success: boolean; message: string }>;
   registerHospital: (name: string, email: string, location: string, contactNumber: string, password: string) => Promise<{ success: boolean; hospital: Hospital; message: string }>;
+  toggleHospitalStatus: (hospitalId: string, isActive: boolean) => Promise<{ success: boolean; message: string }>;
+  deleteHospital: (hospitalId: string) => Promise<{ success: boolean; message: string }>;
   hospitalsList: Hospital[];
 }
 
@@ -117,6 +119,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { success: false, message: 'Invalid credentials. Password incorrect.' };
     }
 
+    if (user.role === 'HOSPITAL' && user.hospitalId) {
+      const hosp = hospitalsList.find(h => h.id === user.hospitalId);
+      if (hosp && hosp.isActive === false) {
+        return {
+          success: false,
+          message: 'This hospital account has been deactivated by the administrator.'
+        };
+      }
+    }
+
     setCurrentUser(user);
     return { success: true, message: 'Login successful' };
   };
@@ -182,7 +194,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       name,
       location,
       contactNumber,
-      email: cleanEmail
+      email: cleanEmail,
+      isActive: true
     };
 
     const newHospitalUser: User = {
@@ -216,6 +229,49 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const toggleHospitalStatus = async (
+    hospitalId: string,
+    isActive: boolean
+  ): Promise<{ success: boolean; message: string }> => {
+    try {
+      await updateDoc(doc(db, 'hospitals', hospitalId), { isActive });
+      return {
+        success: true,
+        message: isActive ? 'Hospital activated successfully.' : 'Hospital deactivated successfully.'
+      };
+    } catch (err) {
+      console.error('Error updating hospital status in Firestore:', err);
+      return { success: false, message: 'Failed to update hospital status.' };
+    }
+  };
+
+  const deleteHospital = async (
+    hospitalId: string
+  ): Promise<{ success: boolean; message: string }> => {
+    try {
+      const hosp = hospitalsList.find(h => h.id === hospitalId);
+      const linkedUsers = users.filter(u => u.hospitalId === hospitalId);
+
+      await deleteDoc(doc(db, 'hospitals', hospitalId));
+
+      for (const linkedUser of linkedUsers) {
+        await deleteDoc(doc(db, 'users', linkedUser.id));
+        if (linkedUser.email) {
+          await deleteDoc(doc(db, 'passwords', linkedUser.email.trim().toLowerCase()));
+        }
+      }
+
+      if (hosp?.email) {
+        await deleteDoc(doc(db, 'passwords', hosp.email.trim().toLowerCase()));
+      }
+
+      return { success: true, message: 'Hospital deleted successfully.' };
+    } catch (err) {
+      console.error('Error deleting hospital from Firestore:', err);
+      return { success: false, message: 'Failed to delete hospital from database.' };
+    }
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -225,6 +281,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         logout,
         registerStaff,
         registerHospital,
+        toggleHospitalStatus,
+        deleteHospital,
         hospitalsList
       }}
     >

@@ -46,7 +46,9 @@ export const NewRequest: React.FC = () => {
   const departmentPlaceholder = currentUser.department || '';
 
   const selectedHospital = hospitalsList.find(
-    hospital => hospital.name.trim().toLowerCase() === hospitalName.trim().toLowerCase()
+    hospital =>
+      hospital.isActive !== false &&
+      hospital.name.trim().toLowerCase() === hospitalName.trim().toLowerCase()
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -196,9 +198,11 @@ export const NewRequest: React.FC = () => {
                     disabled={loading}
                   />
                   <datalist id="registered-hospitals">
-                    {hospitalsList.map(hospital => (
-                      <option key={hospital.id} value={hospital.name} />
-                    ))}
+                    {hospitalsList
+                      .filter(hospital => hospital.isActive !== false)
+                      .map(hospital => (
+                        <option key={hospital.id} value={hospital.name} />
+                      ))}
                   </datalist>
                 </div>
 

@@ -232,6 +232,7 @@ export interface Hospital {
   location: string;
   contactNumber: string;
   email: string;
+  isActive?: boolean;
 }
 
 export interface SystemActivityLog {

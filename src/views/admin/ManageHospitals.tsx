@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useReferral } from '../../context/ReferralContext';
+import type { Hospital } from '../../types';
 import {
   Building2,
   Plus,
@@ -16,15 +17,21 @@ import {
   Eye,
   EyeOff,
   ShieldCheck,
-  Activity
+  Activity,
+  Power,
+  PowerOff,
+  Trash2
 } from 'lucide-react';
 
 export const ManageHospitals: React.FC = () => {
-  const { hospitalsList, users, registerHospital } = useAuth();
+  const { hospitalsList, users, registerHospital, toggleHospitalStatus, deleteHospital } = useAuth();
   const { referrals, logActivity } = useReferral();
 
   const [search, setSearch] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [hospitalToDelete, setHospitalToDelete] = useState<Hospital | null>(null);
+  const [busyHospitalId, setBusyHospitalId] = useState<string | null>(null);
+  const [actionFeedback, setActionFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Add Hospital Form State
   const [hospName, setHospName] = useState('');
@@ -53,9 +60,55 @@ export const ManageHospitals: React.FC = () => {
   });
 
   const hospitalAccountCount = users.filter((u) => u.role === 'HOSPITAL').length;
+  const activeHospitalsCount = hospitalsList.filter((h) => h.isActive !== false).length;
+  const deactivatedHospitalsCount = hospitalsList.length - activeHospitalsCount;
   const activeReferralsCount = referrals.filter(
     (r) => r.status === 'APPROVED_FORWARDED' || r.status === 'ACCEPTED' || r.status === 'BILL_SUBMITTED'
   ).length;
+
+  const handleToggleStatus = async (hospital: Hospital) => {
+    const nextActive = hospital.isActive === false;
+    setBusyHospitalId(hospital.id);
+    setActionFeedback(null);
+    const res = await toggleHospitalStatus(hospital.id, nextActive);
+    setBusyHospitalId(null);
+
+    if (res.success) {
+      logActivity(
+        'REGISTER_USER',
+        `${nextActive ? 'Activated' : 'Deactivated'} partner hospital: ${hospital.name} (${hospital.id}).`
+      );
+      setActionFeedback({
+        type: 'success',
+        text: `${hospital.name} has been ${nextActive ? 'activated' : 'deactivated'}.`
+      });
+    } else {
+      setActionFeedback({ type: 'error', text: res.message });
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!hospitalToDelete) return;
+    const target = hospitalToDelete;
+    setBusyHospitalId(target.id);
+    setActionFeedback(null);
+    const res = await deleteHospital(target.id);
+    setBusyHospitalId(null);
+    setHospitalToDelete(null);
+
+    if (res.success) {
+      logActivity(
+        'REGISTER_USER',
+        `Deleted partner hospital: ${target.name} (${target.email || target.id}).`
+      );
+      setActionFeedback({
+        type: 'success',
+        text: `${target.name} and its portal login have been deleted.`
+      });
+    } else {
+      setActionFeedback({ type: 'error', text: res.message });
+    }
+  };
 
   const getHospitalInitials = (name: string) => {
     const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -183,7 +236,11 @@ export const ManageHospitals: React.FC = () => {
           <div className="mh-metric-body">
             <span className="mh-metric-label">Accredited Hospitals</span>
             <strong className="mh-metric-value">{hospitalsList.length}</strong>
-            <span className="mh-metric-hint">Available on referral forms</span>
+            <span className="mh-metric-hint">
+              {deactivatedHospitalsCount > 0
+                ? `${activeHospitalsCount} active • ${deactivatedHospitalsCount} deactivated`
+                : 'Available on referral forms'}
+            </span>
           </div>
         </div>
 
@@ -211,6 +268,28 @@ export const ManageHospitals: React.FC = () => {
       </section>
 
       {/* Directory Panel */}
+      {actionFeedback && (
+        <div
+          className={`mh-alert ${
+            actionFeedback.type === 'success' ? 'mh-alert-success' : 'mh-alert-danger'
+          }`}
+          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontWeight: 600 }}>
+            {actionFeedback.type === 'success' ? <CheckCircle2 size={15} /> : <AlertCircle size={15} />}
+            {actionFeedback.text}
+          </span>
+          <button
+            type="button"
+            onClick={() => setActionFeedback(null)}
+            className="mh-modal-close"
+            aria-label="Dismiss notification"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+
       <section className="mh-directory-card">
         <div className="mh-directory-toolbar">
           <div className="mh-directory-heading">
@@ -257,13 +336,16 @@ export const ManageHospitals: React.FC = () => {
                   <th>Portal Email</th>
                   <th style={{ textAlign: 'center' }}>Referrals</th>
                   <th>Status</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredHospitals.map((hospital) => {
                   const refCount = getReferralCountForHospital(hospital.id);
+                  const isActive = hospital.isActive !== false;
+                  const isBusy = busyHospitalId === hospital.id;
                   return (
-                    <tr key={hospital.id}>
+                    <tr key={hospital.id} style={{ opacity: isActive ? 1 : 0.72 }}>
                       <td>
                         <div className="mh-hosp-cell">
                           <div className="mh-hosp-avatar">{getHospitalInitials(hospital.name)}</div>
@@ -295,10 +377,42 @@ export const ManageHospitals: React.FC = () => {
                         <span className="mh-ref-count">{refCount}</span>
                       </td>
                       <td>
-                        <span className="mh-status-badge">
-                          <CheckCircle2 size={12} />
-                          <span>Active</span>
-                        </span>
+                        {isActive ? (
+                          <span className="mh-status-badge">
+                            <CheckCircle2 size={12} />
+                            <span>Active</span>
+                          </span>
+                        ) : (
+                          <span className="mh-status-badge mh-status-inactive">
+                            <PowerOff size={12} />
+                            <span>Deactivated</span>
+                          </span>
+                        )}
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <div className="mh-row-actions">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleToggleStatus(hospital)}
+                            className={`mh-action-btn ${isActive ? 'mh-action-deactivate' : 'mh-action-activate'}`}
+                            title={isActive ? 'Deactivate hospital' : 'Activate hospital'}
+                          >
+                            {isActive ? <PowerOff size={13} /> : <Power size={13} />}
+                            <span>{isBusy ? 'Saving...' : isActive ? 'Deactivate' : 'Activate'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => setHospitalToDelete(hospital)}
+                            className="mh-action-btn mh-action-delete"
+                            title="Delete hospital"
+                            aria-label={`Delete ${hospital.name}`}
+                          >
+                            <Trash2 size={13} />
+                            <span>Delete</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -478,6 +592,60 @@ export const ManageHospitals: React.FC = () => {
                   </button>
                 </div>
               </form>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Confirm Delete Hospital Modal */}
+      {hospitalToDelete &&
+        createPortal(
+          <div className="mh-modal-backdrop" onClick={() => setHospitalToDelete(null)}>
+            <div className="mh-modal-card" style={{ maxWidth: '440px' }} onClick={(e) => e.stopPropagation()}>
+              <div className="mh-modal-header">
+                <div className="mh-modal-title-group">
+                  <div className="mh-modal-icon" style={{ backgroundColor: 'var(--danger-bg)', color: 'var(--danger)' }}>
+                    <Trash2 size={18} />
+                  </div>
+                  <div>
+                    <h3 className="mh-modal-title">Delete Hospital</h3>
+                    <p className="mh-modal-subtitle">This action cannot be undone.</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHospitalToDelete(null)}
+                  className="mh-modal-close"
+                  aria-label="Close delete modal"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="mh-form">
+                <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
+                  Are you sure you want to permanently delete{' '}
+                  <strong style={{ color: 'var(--text-primary)' }}>{hospitalToDelete.name}</strong>?
+                  This will remove the hospital from the directory and delete its clinical portal login credentials.
+                </p>
+                <div className="mh-modal-footer">
+                  <button
+                    type="button"
+                    onClick={() => setHospitalToDelete(null)}
+                    className="mh-btn-cancel"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyHospitalId === hospitalToDelete.id}
+                    onClick={handleConfirmDelete}
+                    className="mh-btn-danger"
+                  >
+                    <Trash2 size={14} />
+                    <span>{busyHospitalId === hospitalToDelete.id ? 'Deleting...' : 'Delete Permanently'}</span>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>,
           document.body
@@ -880,6 +1048,91 @@ export const ManageHospitals: React.FC = () => {
           background-color: var(--success-bg);
           color: var(--success);
           border: 1px solid rgba(52, 211, 153, 0.25);
+        }
+
+        .mh-status-inactive {
+          background-color: var(--warning-bg);
+          color: var(--warning);
+          border-color: rgba(251, 191, 36, 0.3);
+        }
+
+        .mh-row-actions {
+          display: inline-flex;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 0.45rem;
+        }
+
+        .mh-action-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.3rem;
+          padding: 0.35rem 0.65rem;
+          border-radius: 7px;
+          font-size: 0.74rem;
+          font-weight: 700;
+          cursor: pointer;
+          border: 1px solid var(--border-color);
+          background-color: var(--bg-primary);
+          transition: var(--transition);
+          white-space: nowrap;
+        }
+
+        .mh-action-btn:disabled {
+          opacity: 0.55;
+          cursor: not-allowed;
+        }
+
+        .mh-action-deactivate {
+          color: var(--warning);
+          border-color: rgba(251, 191, 36, 0.3);
+        }
+
+        .mh-action-deactivate:hover:not(:disabled) {
+          background-color: var(--warning-bg);
+        }
+
+        .mh-action-activate {
+          color: var(--success);
+          border-color: rgba(52, 211, 153, 0.3);
+        }
+
+        .mh-action-activate:hover:not(:disabled) {
+          background-color: var(--success-bg);
+        }
+
+        .mh-action-delete {
+          color: var(--danger);
+          border-color: rgba(248, 113, 113, 0.3);
+        }
+
+        .mh-action-delete:hover:not(:disabled) {
+          background-color: var(--danger-bg);
+        }
+
+        .mh-btn-danger {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.4rem;
+          padding: 0.58rem 1.05rem;
+          border-radius: 8px;
+          border: none;
+          background-color: #dc2626;
+          color: #ffffff;
+          font-size: 0.82rem;
+          font-weight: 700;
+          cursor: pointer;
+          transition: var(--transition);
+        }
+
+        .mh-btn-danger:hover:not(:disabled) {
+          background-color: #b91c1c;
+        }
+
+        .mh-btn-danger:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
         }
 
         /* Modal */

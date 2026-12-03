@@ -504,9 +504,9 @@ export const ReferralProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           `Your request for ${refObj.hospitalName} was approved.`,
           refObj.id
         );
-        // Notify hospital staff
+        // Notify hospital staff using exact hospitalId
         await addNotification(
-          `usr-hosp-${refObj.hospitalId.split('-')[1]}`,
+          refObj.hospitalId,
           'New Referral Received',
           `New patient referral received: ${refObj.staffName}.`,
           refObj.id
@@ -616,6 +616,9 @@ export const ReferralProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (!refObj) {
       return { success: false, message: 'Referral request not found.' };
     }
+    if (!currentUser.hospitalId || refObj.hospitalId !== currentUser.hospitalId) {
+      return { success: false, message: 'Unauthorized: This referral is not assigned to your hospital.' };
+    }
 
     const updatedRef = {
       ...refObj,
@@ -664,6 +667,9 @@ export const ReferralProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const refObj = referrals.find(r => r.id === referralId);
     if (!refObj) {
       return { success: false, message: 'Referral request not found.' };
+    }
+    if (!currentUser.hospitalId || refObj.hospitalId !== currentUser.hospitalId) {
+      return { success: false, message: 'Unauthorized: This referral is not assigned to your hospital.' };
     }
 
     const finalReport: TreatmentReport = {
@@ -877,6 +883,9 @@ export const ReferralProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (!refObj || !refObj.treatmentReport) {
       return { success: false, message: 'Referral or previous report not found.' };
     }
+    if (!currentUser.hospitalId || refObj.hospitalId !== currentUser.hospitalId) {
+      return { success: false, message: 'Unauthorized: This referral is not assigned to your hospital.' };
+    }
 
     const now = new Date().toISOString();
     const finalReport: TreatmentReport = {
@@ -933,6 +942,9 @@ export const ReferralProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (!refObj) {
       return { success: false, message: 'Referral request not found.' };
     }
+    if (!currentUser.hospitalId || refObj.hospitalId !== currentUser.hospitalId) {
+      return { success: false, message: 'Unauthorized: This referral is not assigned to your hospital.' };
+    }
 
     const updatedRef = {
       ...refObj,
@@ -980,6 +992,9 @@ export const ReferralProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (!refObj) {
       return { success: false, message: 'Referral request not found.' };
     }
+    if (!currentUser.hospitalId || refObj.hospitalId !== currentUser.hospitalId) {
+      return { success: false, message: 'Unauthorized: This referral is not assigned to your hospital.' };
+    }
 
     const notes = refObj.progressNotes || [];
     const newNote = {
@@ -1021,6 +1036,9 @@ export const ReferralProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const refObj = referrals.find(r => r.id === referralId);
     if (!refObj) {
       return { success: false, message: 'Referral request not found.' };
+    }
+    if (!currentUser.hospitalId || refObj.hospitalId !== currentUser.hospitalId) {
+      return { success: false, message: 'Unauthorized: This referral is not assigned to your hospital.' };
     }
 
     const updatedRef = {
@@ -1067,7 +1085,11 @@ export const ReferralProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const batch = writeBatch(db);
       let count = 0;
       notifications.forEach(n => {
-        if (!n.isRead && (n.userId === currentUser.id || (currentUser.role === 'SUPER_ADMIN' && n.userId === 'usr-admin'))) {
+        const isOwnedByCurrentUser =
+          n.userId === currentUser.id ||
+          (currentUser.role === 'SUPER_ADMIN' && n.userId === 'usr-admin') ||
+          (currentUser.role === 'HOSPITAL' && Boolean(currentUser.hospitalId) && n.userId === currentUser.hospitalId);
+        if (!n.isRead && isOwnedByCurrentUser) {
           const docRef = doc(db, 'notifications', n.id);
           batch.set(docRef, { ...n, isRead: true });
           count++;
@@ -1088,12 +1110,15 @@ export const ReferralProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       return referrals.filter(r => r.staffId === currentUser.id);
     }
     if (currentUser.role === 'HOSPITAL') {
+      if (!currentUser.hospitalId) return [];
       return referrals.filter(
-        r => r.status === 'APPROVED_FORWARDED' ||
-             r.status === 'ACCEPTED' ||
-             r.status === 'BILL_SUBMITTED' ||
-             r.status === 'BILL_REJECTED' ||
-             r.status === 'TREATMENT_COMPLETED'
+        r =>
+          r.hospitalId === currentUser.hospitalId &&
+          (r.status === 'APPROVED_FORWARDED' ||
+            r.status === 'ACCEPTED' ||
+            r.status === 'BILL_SUBMITTED' ||
+            r.status === 'BILL_REJECTED' ||
+            r.status === 'TREATMENT_COMPLETED')
       );
     }
     return [];
@@ -1106,7 +1131,12 @@ export const ReferralProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const userNotifications = useMemo(() => {
     if (!currentUser) return [];
     if (currentUser.role === 'SUPER_ADMIN') {
-      return notifications.filter(n => n.userId === 'usr-admin');
+      return notifications.filter(n => n.userId === 'usr-admin' || n.userId === currentUser.id);
+    }
+    if (currentUser.role === 'HOSPITAL') {
+      return notifications.filter(
+        n => n.userId === currentUser.id || (Boolean(currentUser.hospitalId) && n.userId === currentUser.hospitalId)
+      );
     }
     return notifications.filter(n => n.userId === currentUser.id);
   }, [notifications, currentUser]);
@@ -1115,11 +1145,17 @@ export const ReferralProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return userNotifications;
   }, [userNotifications]);
 
+  const scopedActivityLogs = useMemo(() => {
+    if (!currentUser) return [];
+    if (currentUser.role === 'SUPER_ADMIN') return activityLogs;
+    return activityLogs.filter(log => log.userId === currentUser.id);
+  }, [activityLogs, currentUser]);
+
   return (
     <ReferralContext.Provider
       value={{
-        referrals,
-        notifications,
+        referrals: userReferrals,
+        notifications: userNotifications,
         createReferral,
         updateReferralStatus,
         resubmitReferral,
@@ -1139,7 +1175,7 @@ export const ReferralProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         savedAdminSignatures,
         saveAdminSignatureProfile,
         deleteAdminSignatureProfile,
-        activityLogs,
+        activityLogs: scopedActivityLogs,
         logActivity
       }}
     >
